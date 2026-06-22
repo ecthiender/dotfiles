@@ -8,7 +8,7 @@
 -- 			flavour = "auto",
 -- 			no_italic = true, -- Force no italic
 -- 		})
--- 		vim.opt.background = "light"
+-- 		vim.opt.background = "dark"
 -- 		vim.cmd.colorscheme("catppuccin")
 -- 	end,
 -- }
@@ -44,7 +44,7 @@ return {
 	end,
 }
 
--- {
+-- return {
 -- 	"vague2k/vague.nvim",
 -- 	config = function()
 -- 		-- NOTE: you do not need to call setup if you don't want to.
@@ -57,8 +57,9 @@ return {
 -- 		})
 -- 		vim.cmd.colorscheme("vague")
 -- 	end,
--- },
--- {
+-- }
+
+-- return {
 -- 	"nyoom-engineering/oxocarbon.nvim",
 -- 	config = function()
 -- 		vim.opt.background = "dark" -- set this to dark or light

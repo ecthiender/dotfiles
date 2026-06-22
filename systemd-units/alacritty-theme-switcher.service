@@ -1,0 +1,10 @@
+[Unit]
+Description=Auto-switch Alacritty theme based on GNOME
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/dotfiles/alacritty/alacritty-theme-switcher.sh
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

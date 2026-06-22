@@ -14,21 +14,22 @@ set -euo pipefail
 
 # Core requirements for my environ
 CORE_REQUIREMENTS=(
-  git
   alacritty
-  zsh
-  openssh
-  tmux
-  tmuxp
-  htop
-  tree
   bat
-  neovim
+  btop
   emacs
-  ripgrep
   fd
   fzf
+  git
+  htop
+  neovim
+  openssh
+  ripgrep
+  tmux
+  tmuxp
+  tree
   ttf-iosevka-nerd
+  zsh
 )
 
 is_installed() {
@@ -86,6 +87,7 @@ install_core_requirements() {
 create_symlinks() {
   local dotfiles="$HOME/dotfiles"
   mkdir -p "$HOME/.stack/templates"
+  mkdir -p "$HOME/.config/systemd/user"
 
   echo "Creating symlinks for necessary files..."
 
@@ -118,9 +120,15 @@ create_symlinks() {
     # Shell
     ["$dotfiles/shell/aliases"]="$HOME/.aliases"
 
+    # Utilities
+    ["$dotfiles/scripts/withenv"]="$HOME/.local/bin/withenv"
+
     # Haskell Stack
     ["$dotfiles/stack/config.yaml"]="$HOME/.stack/config.yaml"
     ["$dotfiles/stack/anonray.hsfiles"]="$HOME/.stack/templates/anonray.hsfiles"
+
+    # User-specific systemd units
+    ["$dotfiles/systemd-units/alacritty-theme-switcher.service"]="$HOME/.config/systemd/user/alacritty-theme-switcher.service"
   )
 
   for src in "${!symlinks[@]}"; do
@@ -172,18 +180,22 @@ install() {
     echo "Installing core requirements.."
     install_core_requirements
   fi
+
   # Step 2: check and set zsh to be default shell
   if [[ "$SHELL" != *zsh* ]]; then
     echo "Zsh is not default shell. Setting.."
     set_zsh_default
   fi
+
   # Step 3: setup the symlinks..
   create_symlinks
+
   # Step 4: manual install of alacritty themes..
   if [[ ! -d ${ALACRITTY_THEMES_DIR} ]]; then
     echo "Alacritty themes not installed, installing..."
     install_alacritty_themes
   fi
+
   # Step 5: manual install of doom emacs..
   if [[ ! -d ${DOOM_EMACS_DIR} ]]; then
     echo "Doom emacs not installed, installing..."
