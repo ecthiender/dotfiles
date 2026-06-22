@@ -6,7 +6,7 @@ THIS_SCRIPT_DIR=${0:a:h}
 
 # Fix the nameservers in /etc/resolv.conf to be sane ones, and not some ISP's
 fixnameservers() {
-  sudo su -c 'echo "nameserver 1.1.1.1" >> /etc/resolv.conf'
+  sudo su -c 'echo "nameserver 1.1.1.1" > /etc/resolv.conf'
   sudo su -c 'echo "nameserver 8.8.8.8" >> /etc/resolv.conf'
 }
 
@@ -81,14 +81,6 @@ updateenv() {
 updatedoom() {
   echo ">> Upgrading doom emacs.."
   ~/.emacs.d/bin/doom upgrade
-}
-
-startdockerpg() {
-  docker run -d -p 5432:5432 --name pgpostgis -e POSTGRES_HOST_AUTH_METHOD=trust postgis/postgis:17-3.5
-}
-
-startdockerredis() {
-  docker run -d -p 6379:6379 --name localredis redis:7.4.2
 }
 
 # stack new to command to use my stack template
