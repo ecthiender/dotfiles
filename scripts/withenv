@@ -1,34 +1,138 @@
-#!/bin/bash
-
-# Start a command with a given .env file
-# Checkout the sample.env file for the format
+#!/usr/bin/env bash
+set -euo pipefail
 
 usage() {
-  echo ""
-  echo "Usage: withenv {ENV_FILEPATH} {COMMAND}"
-  echo "Example: withenv .env node index.js"
-  echo "Checkout the sample.env file for the format"
+  cat <<EOF
+
+Usage: withenv [-f file] COMMAND [ARGS...]
+
+Examples:
+  withenv node index.js
+  withenv -f myenv node index.js
+
+EOF
 }
 
 log() {
-  local msg="$1"
-  local now=$(date -Is)
-  echo "[withenv][$now] $msg"
+  printf '[withenv][%s] %s\n' "$(date -Is)" "$1"
 }
 
-env_file="$1"
-cmd="${*:2}" # rest of the arguments after the first
+WELLKNOWN_ENV_FILES=(
+  .env
+  .env.local
+  .env.dev
+)
 
-if [[ -z "$env_file" || -z "$cmd" ]]; then
-  usage
-  exit 1
+env_file=""
+
+if [[ "${1:-}" == "-f" ]]; then
+  [[ $# -ge 2 ]] || {
+    usage
+    exit 1
+  }
+
+  env_file="$2"
+  shift 2
 fi
 
-# spawn a new shell for the exports
+if [[ -z "$env_file" ]]; then
+  for file in "${WELLKNOWN_ENV_FILES[@]}"; do
+    if [[ -f "$file" ]]; then
+      env_file="$file"
+      break
+    fi
+  done
+fi
+
+[[ -n "$env_file" ]] || {
+  log "No .env file found"
+  exit 1
+}
+
+[[ -f "$env_file" ]] || {
+  log "File not found: $env_file"
+  exit 1
+}
+
+[[ $# -gt 0 ]] || {
+  usage
+  exit 1
+}
+
+log "Loading environment from $env_file"
+
 (
-while read -r env; do
-  log "exporting $env"
-  export "${env?}"
-done <"$env_file";
-${cmd}
+  set -a
+  source "$env_file"
+  set +a
+
+  log "Executing: $*"
+  sleep 2 # sleeping for 2 secs, to give users the chance to abort it
+  exec "$@"
 )
+
+# # Start a command with a given .env file
+# # Checkout the sample.env file for the format
+#
+# usage() {
+#   echo ""
+#   echo "Usage: withenv [-f file-path] COMMAND"
+#   echo "Example: withenv node index.js"
+#   echo "Example: withenv -f myenv node index.js"
+#   echo "Checkout the sample.env file for the format."
+# }
+#
+# log() {
+#   local msg="$1"
+#   local now=$(date -Is)
+#   echo "[withenv][$now] $msg"
+# }
+#
+# WELLKNOWN_ENV_FILES=(".env" ".env.local" ".env.dev")
+#
+# env_file=""
+# cmd=""
+#
+# # if `-f` flag is passed; use that as the .env file
+# if [[ "$1" == "-f" ]]; then
+#   log "-f passed; using $2 as .env file"
+#   env_file="$2"
+#   shift 2
+# fi
+#
+# # if the env_file var is not set yet; use any default .env files
+# if [[ -z "$env_file" ]]; then
+#   log "No -f was passed. Searching for well-known .env files.."
+#   for file in "${WELLKNOWN_ENV_FILES[@]}"; do
+#     if [[ -f "$file" ]]; then
+#       log "Found $file. Using it as the .env file."
+#       env_file="$file"
+#       break;
+#     fi
+#   done
+# fi
+#
+# # if env_file var is still not set; no -f was passed, no default .env file available; error out.
+# if [[ -z "$env_file" ]]; then
+#   log "No '-f <file-path>' was passed. Nor any well-known .env files found. Unable to proceed."
+#   usage
+#   exit 1
+# fi
+#
+# cmd="${*:1}" # rest of the arguments after the first
+#
+# if [[ -z "$cmd" ]]; then
+#   usage
+#   exit 1
+# fi
+#
+# # spawn a new shell for the exports
+# (
+# while read -r env; do
+#   log "Exporting: $env"
+#   export "${env?}"
+# done <"$env_file";
+# log "Executing command: $cmd"
+# sleep 2 # sleeping for 2 secs, to give users the chance to abort it
+# ${cmd}
+# )
