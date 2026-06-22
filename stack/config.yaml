@@ -9,9 +9,9 @@
 templates:
   params:
     author-name: Anon Ray
-    author-email: rayanon004@gmail.com  
+    author-email: rayanon004@gmail.com
     copyright: (c) Anon Ray
-    year: "2023"
+    year: "2026"
     github-username: ecthiender
 
 # The following parameter specifies stack's output styles; STYLES is a
