@@ -218,6 +218,18 @@ install_core_requirements() {
   esac
 }
 
+# macOS ships with a slow key repeat (500ms delay, ~83ms interval) and
+# press-and-hold enabled, which makes holding a key in terminals/pagers feel
+# laggy and jittery. Match the Linux feel; takes effect after next login.
+configure_macos_keyboard() {
+  log "Configuring macOS keyboard repeat settings.."
+  defaults write -g KeyRepeat -int 2                    # ~30ms between repeats
+  defaults write -g InitialKeyRepeat -int 15            # ~225ms before repeat starts
+  defaults write -g ApplePressAndHoldEnabled -bool false # hold = repeat, not accent popup
+  defaults write com.apple.Accessibility KeyRepeatDelay -string "0.225"
+  defaults write com.apple.Accessibility KeyRepeatInterval -string "0.03"
+}
+
 set_zsh_default() {
   log "Setting zsh to be default shell.."
   if [[ "$OS" == "Darwin" ]]; then
@@ -362,6 +374,11 @@ install() {
   # Step 6: seed the current Alacritty theme symlink (so the first launch has a valid import)
   if [[ -x "$DOTFILES_DIR/alacritty/alacritty-theme-switcher.sh" ]]; then
     "$DOTFILES_DIR/alacritty/alacritty-theme-switcher.sh" --once >/dev/null 2>&1 || true
+  fi
+
+  # Step 7: macOS-only: fast key repeat + no press-and-hold accent popup
+  if [[ "$OS" == "Darwin" ]]; then
+    configure_macos_keyboard
   fi
 
   echo "Done"
