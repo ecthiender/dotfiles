@@ -1,19 +1,22 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# Script to bootstrap my dev environment.  This installs required tools and sets
-# up various dotfiles. This also assumes it is a barebones Linux machine with
-# bash available.
-
+# Script to bootstrap my dev environment. This installs required tools and sets
+# up various dotfiles. Supports Arch-based Linux (pacman) and macOS (Homebrew).
+#
 # It does the following -
 # - Install required software packages for development (e.g. zsh, tmux, vim, git
 # etc.)
 # - Create symlinks. The standard config files/dotfiles in $HOME are symlinked
-# to files in this # repo.
+# to files in this repo.
 
 set -euo pipefail
 
-# Core requirements for my environ
-CORE_REQUIREMENTS=(
+# Resolve the repo location so this works from ~/dotfiles, ~/codeyard/dotfiles, etc.
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OS="$(uname -s)"
+
+# Core requirements for my environ (Arch package names)
+LINUX_PACKAGES=(
   alacritty
   bat
   btop
@@ -32,121 +35,281 @@ CORE_REQUIREMENTS=(
   zsh
 )
 
-is_installed() {
-  req="$1"
-  if $(pacman -Qi "$req" > /dev/null); then # if found
-    return 0
-  else
-    return 1
-  fi
+# Homebrew formulae (macOS)
+MAC_FORMULAE=(
+  bash
+  bat
+  bc
+  btop
+  coreutils
+  emacs
+  fd
+  fzf
+  gawk
+  gh
+  git
+  glab
+  gnu-sed
+  htop
+  jq
+  neovim
+  nowplaying-cli
+  ripgrep
+  tmux
+  tmuxp
+  tree
+  tree-sitter-cli
+)
+
+# Homebrew casks (macOS). zsh/openssh ship with macOS, so they are not needed.
+# Alacritty is installed separately below because its Homebrew cask was disabled
+# for failing the macOS Gatekeeper check.
+MAC_CASKS=(
+  font-iosevka-nerd-font
+  font-noto-sans-symbols-2
+)
+
+ALACRITTY_APP="/Applications/Alacritty.app"
+
+log() {
+  printf '==> %s\n' "$*"
 }
 
-check_core_requirements() {
-  for req in "${CORE_REQUIREMENTS[@]}"
-  do
-    echo "Check if $req is installed.."
-    if ! $(is_installed "$req"); then
-      echo "$req is not installed; adding to to_install"
-      to_install=( "${to_install[@]}" $req )
-    fi
-  done
-  if [[ -z "${to_install[@]}" ]]; then
-    echo "All requirements satisfy.."
-    return 0
-  else
-    return 1
-  fi
+command_exists() {
+  command -v "$1" >/dev/null 2>&1
 }
 
 check_package_manager() {
-  # Check if current system is Arch-based; if not, abort
-  if $(is_installed pacman); then # arch-based distro
-    return 0;
-  else
-    echo "Oops, not an Arch-based system! Currently on Arch-based distros are supported."
-    echo "Feel free to submit a PR, if you want to add new support."
-    exit 1
-  fi
+  case "$OS" in
+    Darwin)
+      if ! command_exists brew; then
+        echo "Homebrew is required on macOS. Install it from https://brew.sh and re-run."
+        exit 1
+      fi
+      ;;
+    Linux)
+      if ! command_exists pacman; then
+        echo "Oops, not an Arch-based system! Currently only Arch-based distros and macOS are supported."
+        echo "Feel free to submit a PR, if you want to add new support."
+        exit 1
+      fi
+      ;;
+    *)
+      echo "Unsupported operating system: $OS"
+      exit 1
+      ;;
+  esac
 }
 
-install_core_requirements() {
-  check_package_manager
-  packages=(${to_install[@]})
-  echo "Packages to be insalled: ${packages[@]}"
-  read -p "Continue? [y/N]: "
+install_linux_requirements() {
+  local to_install=()
+  local req
 
-  if [ "$REPLY" != "y" ]; then
+  for req in "${LINUX_PACKAGES[@]}"; do
+    if ! pacman -Qi "$req" >/dev/null 2>&1; then
+      echo "$req is not installed; adding to install list"
+      to_install+=("$req")
+    fi
+  done
+
+  if [[ ${#to_install[@]} -eq 0 ]]; then
+    log "All requirements satisfied."
+    return 0
+  fi
+
+  echo "Packages to be installed: ${to_install[*]}"
+  read -r -p "Continue? [y/N]: " REPLY
+  if [[ "$REPLY" != "y" ]]; then
     echo "Installation aborted."
     exit 0
   fi
 
-  echo "sudo pacman -S ${packages[@]}"
-  sudo pacman -S --noconfirm ${packages[@]}
+  sudo pacman -S --noconfirm "${to_install[@]}"
+}
+
+install_alacritty_macos() {
+  if [[ -d "$ALACRITTY_APP" ]]; then
+    log "Alacritty.app is already installed."
+  else
+    log "Homebrew's alacritty cask is disabled (Gatekeeper); installing the official GitHub release..."
+    local api="https://api.github.com/repos/alacritty/alacritty/releases/latest"
+    local dmg_url tmp dmg mnt
+    dmg_url="$(curl -fsSL "$api" \
+      | grep -o '"browser_download_url": *"[^"]*\.dmg"' \
+      | head -n 1 \
+      | sed -E 's/.*"(https[^"]*\.dmg)"/\1/')"
+
+    if [[ -z "$dmg_url" ]]; then
+      echo "ERROR: Could not determine the Alacritty release DMG URL."
+      return 1
+    fi
+
+    tmp="$(mktemp -d)"
+    dmg="$tmp/Alacritty.dmg"
+    mnt="$tmp/mnt"
+    mkdir -p "$mnt"
+
+    echo "Downloading: $dmg_url"
+    curl -fL --retry 3 -o "$dmg" "$dmg_url"
+    if ! hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null; then
+      echo "ERROR: Failed to mount the Alacritty DMG."
+      rm -rf "$tmp"
+      return 1
+    fi
+
+    cp -R "$mnt/Alacritty.app" /Applications/
+    hdiutil detach "$mnt" >/dev/null
+    rm -rf "$tmp"
+
+    # The app is unsigned/not notarized per Homebrew's Gatekeeper check; clear the
+    # quarantine flag so macOS allows it to launch locally.
+    xattr -dr com.apple.quarantine "$ALACRITTY_APP" >/dev/null 2>&1 || true
+  fi
+
+  # Link the CLI binary into Homebrew's bin, like the cask used to.
+  local bin_dir=""
+  if [[ -d /opt/homebrew/bin && -w /opt/homebrew/bin ]]; then
+    bin_dir="/opt/homebrew/bin"
+  elif [[ -d /usr/local/bin && -w /usr/local/bin ]]; then
+    bin_dir="/usr/local/bin"
+  fi
+  if [[ -n "$bin_dir" && -x "$ALACRITTY_APP/Contents/MacOS/alacritty" ]]; then
+    ln -sfn "$ALACRITTY_APP/Contents/MacOS/alacritty" "$bin_dir/alacritty"
+  fi
+}
+
+install_mac_requirements() {
+  local to_install=()
+  local req
+
+  for req in "${MAC_FORMULAE[@]}"; do
+    if ! brew list --formula "$req" >/dev/null 2>&1; then
+      echo "$req is not installed; adding to install list"
+      to_install+=("$req")
+    fi
+  done
+
+  if [[ ${#to_install[@]} -gt 0 ]]; then
+    echo "Homebrew formulae to be installed: ${to_install[*]}"
+    brew install "${to_install[@]}"
+  fi
+
+  to_install=()
+  for req in "${MAC_CASKS[@]}"; do
+    if ! brew list --cask "$req" >/dev/null 2>&1; then
+      echo "$req is not installed; adding to install list"
+      to_install+=("$req")
+    fi
+  done
+
+  if [[ ${#to_install[@]} -gt 0 ]]; then
+    echo "Homebrew casks to be installed: ${to_install[*]}"
+    brew install --cask "${to_install[@]}"
+  fi
+
+  install_alacritty_macos
+}
+
+install_core_requirements() {
+  check_package_manager
+  case "$OS" in
+    Darwin) install_mac_requirements ;;
+    Linux) install_linux_requirements ;;
+  esac
+}
+
+set_zsh_default() {
+  log "Setting zsh to be default shell.."
+  if [[ "$OS" == "Darwin" ]]; then
+    # /bin/zsh is already the macOS default and does not need sudo.
+    chsh -s /bin/zsh "$(whoami)"
+  else
+    sudo chsh -s "$(command -v zsh)" "$(whoami)"
+  fi
+}
+
+link() {
+  local src="$1"
+  local target="$2"
+  mkdir -p "$(dirname "$target")"
+  echo "Linking: $src -> $target"
+  ln -sfn "$src" "$target"
+}
+
+install_launch_agent() {
+  local plist="$HOME/Library/LaunchAgents/com.ecthiender.alacritty-theme-switcher.plist"
+  mkdir -p "$(dirname "$plist")"
+  sed "s|__HOME__|$HOME|g" \
+    "$DOTFILES_DIR/launchd/alacritty-theme-switcher.plist" >"$plist"
+
+  log "Loading alacritty theme switcher LaunchAgent.."
+  launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
 }
 
 create_symlinks() {
-  local dotfiles="$HOME/dotfiles"
-  mkdir -p "$HOME/.stack/templates"
-  mkdir -p "$HOME/.config/systemd/user"
+  mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.stack/templates"
 
-  echo "Creating symlinks for necessary files..."
+  log "Creating symlinks for necessary files..."
 
-  declare -A symlinks=(
-    # Alacritty
-    ["$dotfiles/alacritty/alacritty.toml"]="$HOME/.config/alacritty.toml"
+  # Stable path used by zsh/tmux/launchd configs, independent of where the repo lives.
+  link "$DOTFILES_DIR" "$HOME/.dotfiles"
 
-    # Doom Emacs
-    ["$dotfiles/doom.d"]="$HOME/.doom.d"
+  # Alacritty
+  link "$DOTFILES_DIR/alacritty/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml"
 
-    # ~Vim~ - Disabling vim for now
-    #["$dotfiles/vim"]="$HOME/.vim"
-    #["$dotfiles/vim/vimrc"]="$HOME/.vimrc"
+  # Doom Emacs
+  link "$DOTFILES_DIR/doom.d" "$HOME/.doom.d"
 
-    # Neovim
-    ["$dotfiles/neovim"]="$HOME/.config/nvim"
+  # ~Vim~ - Disabling vim for now
+  # link "$DOTFILES_DIR/vim" "$HOME/.vim"
+  # link "$DOTFILES_DIR/vim/vimrc" "$HOME/.vimrc"
 
-    # Zsh
-    # ["$dotfiles/zsh/omz_zshrc.zsh"]="$HOME/.zshrc"
-    ["$dotfiles/zsh/zinit_zshrc.zsh"]="$HOME/.zshrc"
-    ["$dotfiles/zsh/zshenv"]="$HOME/.zshenv"
+  # Neovim
+  link "$DOTFILES_DIR/neovim" "$HOME/.config/nvim"
 
-    # Tmux
-    ["$dotfiles/tmux/tmux.conf"]="$HOME/.tmux.conf"
-    ["$dotfiles/tmux/tmuxp"]="$HOME/.tmuxp"
+  # Zsh
+  # link "$DOTFILES_DIR/zsh/omz_zshrc.zsh" "$HOME/.zshrc"
+  link "$DOTFILES_DIR/zsh/zinit_zshrc.zsh" "$HOME/.zshrc"
+  link "$DOTFILES_DIR/zsh/zshenv" "$HOME/.zshenv"
 
-    # Git
-    ["$dotfiles/git/gitconfig"]="$HOME/.gitconfig"
+  # Tmux
+  link "$DOTFILES_DIR/tmux/tmux.conf" "$HOME/.tmux.conf"
+  link "$DOTFILES_DIR/tmux/tmuxp" "$HOME/.tmuxp"
 
-    # Shell
-    ["$dotfiles/shell/aliases"]="$HOME/.aliases"
+  # Git
+  link "$DOTFILES_DIR/git/gitconfig" "$HOME/.gitconfig"
 
-    # Utilities
-    ["$dotfiles/scripts/withenv"]="$HOME/.local/bin/withenv"
+  # Shell
+  link "$DOTFILES_DIR/shell/aliases" "$HOME/.aliases"
 
-    # Haskell Stack
-    ["$dotfiles/stack/config.yaml"]="$HOME/.stack/config.yaml"
-    ["$dotfiles/stack/anonray.hsfiles"]="$HOME/.stack/templates/anonray.hsfiles"
+  # Utilities
+  link "$DOTFILES_DIR/scripts/withenv" "$HOME/.local/bin/withenv"
 
-    # User-specific systemd units
-    ["$dotfiles/systemd-units/alacritty-theme-switcher.service"]="$HOME/.config/systemd/user/alacritty-theme-switcher.service"
-  )
+  # Haskell Stack
+  link "$DOTFILES_DIR/stack/config.yaml" "$HOME/.stack/config.yaml"
+  link "$DOTFILES_DIR/stack/anonray.hsfiles" "$HOME/.stack/templates/anonray.hsfiles"
 
-  for src in "${!symlinks[@]}"; do
-    local target="${symlinks[$src]}"
-    echo "Linking: $src →  $target"
-    ln -sf "$src" "$target"
-  done
+  # User-specific background service for the alacritty theme switcher
+  if [[ "$OS" == "Darwin" ]]; then
+    install_launch_agent
+  else
+    link "$DOTFILES_DIR/systemd-units/alacritty-theme-switcher.service" \
+      "$HOME/.config/systemd/user/alacritty-theme-switcher.service"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    systemctl --user enable --now alacritty-theme-switcher.service >/dev/null 2>&1 || true
+  fi
 }
 
 # install extra tools that are not in the package manager; git clone and install step..
 install_from_git_repo() {
-  name="$1"
-  repo_url="$2"
-  clone_dir="$3"
+  local name="$1"
+  local repo_url="$2"
+  local clone_dir="$3"
   if [[ -z "$name" || -z "$repo_url" || -z "$clone_dir" ]]; then
     echo "WARN: Not all required arguments are passed to $0"
     echo "WARN: Skipping git clone..."
-    return;
+    return
   fi
   echo "Cloning $name.."
   git clone --depth 1 "$repo_url" "$clone_dir"
@@ -155,31 +318,25 @@ install_from_git_repo() {
 DOOM_EMACS_DIR="$HOME/.emacs.d"
 install_doom_emacs() {
   echo "Installing doom emacs..."
-  install_from_git_repo "doom emacs" "https://github.com/doomemacs/doomemacs" ${DOOM_EMACS_DIR}
+  install_from_git_repo "doom emacs" "https://github.com/doomemacs/doomemacs" "${DOOM_EMACS_DIR}"
+  echo "Initializing Doom modules submodule..."
+  git -C "${DOOM_EMACS_DIR}" submodule update --init --recursive
   echo "Setting up doom emacs..."
   sleep 1
   echo "Please note, setting up and installing all doom packages will take a while. Go grab a coffee, take a break, and so on!"
-  ~/.emacs.d/bin/doom sync
+  "${DOOM_EMACS_DIR}/bin/doom" sync
 }
 
 ALACRITTY_THEMES_DIR="$HOME/.config/alacritty/themes"
 install_alacritty_themes() {
   echo "Installing alacritty themes..."
-  install_from_git_repo "alacritty themes" "https://github.com/alacritty/alacritty-theme" ${ALACRITTY_THEMES_DIR}
-}
-
-set_zsh_default() {
-  echo "Setting zsh to be default shell.."
-  sudo chsh -s "$(which zsh)" "$(whoami)"
+  install_from_git_repo "alacritty themes" "https://github.com/alacritty/alacritty-theme" "${ALACRITTY_THEMES_DIR}"
 }
 
 # main install function
 install() {
   # Step 1: install core requirements..
-  if ! check_core_requirements; then
-    echo "Installing core requirements.."
-    install_core_requirements
-  fi
+  install_core_requirements
 
   # Step 2: check and set zsh to be default shell
   if [[ "$SHELL" != *zsh* ]]; then
@@ -201,6 +358,12 @@ install() {
     echo "Doom emacs not installed, installing..."
     install_doom_emacs
   fi
+
+  # Step 6: seed the current Alacritty theme symlink (so the first launch has a valid import)
+  if [[ -x "$DOTFILES_DIR/alacritty/alacritty-theme-switcher.sh" ]]; then
+    "$DOTFILES_DIR/alacritty/alacritty-theme-switcher.sh" --once >/dev/null 2>&1 || true
+  fi
+
   echo "Done"
 }
 

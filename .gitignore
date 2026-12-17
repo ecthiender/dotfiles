@@ -9,5 +9,6 @@ vim/bundle
 vim/plugs
 vim/swaps
 *.spl
+*.log
 # shell helpers containing non-public/sensitive info
 shell/private/

@@ -1,5 +1,5 @@
 session_name: work
-start_directory: /home/ecthiender/work
+start_directory: ~/work
 windows:
 
 # 1. Main window to compile and run the code

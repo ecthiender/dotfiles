@@ -647,7 +647,14 @@ require("lazy").setup({
 			--
 			-- You can add other tools here that you want Mason to install
 			-- for you, so that they are available from within Neovim.
-			local ensure_installed = vim.tbl_keys(servers or {})
+			-- map LSP server names (lspconfig) to their Mason package names where they differ
+			local mason_package_for = {
+				lua_ls = "lua-language-server",
+			}
+			local ensure_installed = {}
+			for server_name, _ in pairs(servers or {}) do
+				ensure_installed[#ensure_installed + 1] = mason_package_for[server_name] or server_name
+			end
 			vim.list_extend(ensure_installed, {
 				"stylua", -- Used to format Lua code
 			})
@@ -860,13 +867,10 @@ require("lazy").setup({
 		"nvim-treesitter/nvim-treesitter",
 		branch = "main",
 		build = ":TSUpdate",
-		opts_extend = { "ensure_installed" },
-		opts = {
-			-- LazyVim config for treesitter
-			indent = { enable = true },
-			highlight = { enable = true },
-			folds = { enable = true },
-			ensure_installed = {
+		config = function()
+			-- nvim-treesitter's main branch installs parsers via install()
+			-- (the old `ensure_installed`/`highlight`/`indent`/`folds` opts are gone).
+			local parsers = {
 				"bash",
 				"c",
 				"diff",
@@ -890,8 +894,10 @@ require("lazy").setup({
 				"vimdoc",
 				"xml",
 				"yaml",
-			},
-		},
+			}
+			require("nvim-treesitter").setup({})
+			require("nvim-treesitter").install(parsers)
+		end,
 	},
 
 	-- The following comments only work if you have downloaded the kickstart repo, not just copy pasted the

@@ -1,8 +1,12 @@
 # vim: set ft=conf
 # Sane aliases to setup for efficiency and fewer keystrokes.
 
-# enable color support of ls
-alias ls='ls --color'
+# enable color support of ls (BSD ls on macOS uses -G)
+if [[ "$OSTYPE" == darwin* ]]; then
+  alias ls='ls -G'
+else
+  alias ls='ls --color=auto'
+fi
 
 # some more ls aliases
 alias ll='ls -alFh'
@@ -42,13 +46,20 @@ alias p='ipython'
 alias b='stack build --fast --ghc-options -j'
 alias cb='cabal build -j'
 alias crun='cabal run'
-alias xclip='xclip -sel clip'
 alias dc='docker compose '
 alias genrandom='head -c 32 /dev/urandom | base64'
 
-# aliases for custom scripts
-alias tmx='${HOME}/dotfiles/tmux/init.sh'
+# clipboard: xclip on Linux, pbcopy on macOS
+if [[ "$OSTYPE" == darwin* ]]; then
+  alias xclip='pbcopy'
+else
+  alias xclip='xclip -sel clip'
+fi
 
-# Add an "alert" alias for long running commands.  Use like so:
+# aliases for custom scripts
+alias tmx='${HOME}/.dotfiles/tmux/init.sh'
+
+# Add an "alert" for long running commands. Use like so:
 #   sleep 10; alert
-alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
+# (implemented as a shell function in shell/functions.sh so it works on both
+# Linux and macOS)
