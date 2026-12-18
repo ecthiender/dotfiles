@@ -6,12 +6,20 @@ THIS_SCRIPT_DIR=${0:a:h}
 
 # Fix the nameservers in /etc/resolv.conf to be sane ones, and not some ISP's
 fixnameservers() {
+  if [[ "$OSTYPE" == darwin* ]]; then
+    echo "macOS manages DNS via System Settings; not touching /etc/resolv.conf."
+    return 0
+  fi
   sudo su -c 'echo "nameserver 1.1.1.1" > /etc/resolv.conf'
   sudo su -c 'echo "nameserver 8.8.8.8" >> /etc/resolv.conf'
 }
 
 # Fix when the psmouse driver fucks up fucking up the touchpad
 fixmouse() {
+  if [[ "$OSTYPE" == darwin* ]]; then
+    echo "Not applicable on macOS."
+    return 0
+  fi
   sudo modprobe -r psmouse
   sudo modprobe psmouse
 }
@@ -50,6 +58,27 @@ shout() {
   if [[ $last_status -ne 0 ]]; then
     #data=$(cat /dev/stdin)
     echo "Failed: command: "
+  fi
+}
+
+# Cross-platform desktop notification helper
+notify() {
+  local title="${1:-Terminal}"
+  local message="${2:-Done}"
+  if [[ "$OSTYPE" == darwin* ]]; then
+    osascript -e "display notification \"${message//\"/\\\"}\" with title \"${title//\"/\\\"}\"" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send "$title" "$message" >/dev/null 2>&1 || true
+  fi
+}
+
+# Use like: `sleep 10; alert` to get a notification about the previous command
+alert() {
+  local status=$?
+  if [[ $status -eq 0 ]]; then
+    notify "Command finished" "Success"
+  else
+    notify "Command failed" "Exit status: $status"
   fi
 }
 

@@ -1,5 +1,5 @@
 session_name: pers
-start_directory: /home/ecthiender/codeyard
+start_directory: ~/codeyard
 windows:
 - window_name: ''
   focus: 'true'
