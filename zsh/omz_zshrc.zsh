@@ -58,7 +58,7 @@ COMPLETION_WAITING_DOTS="true"
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(git extract history-substring-search python docker archlinux web-search cabal stack rust)
+plugins=(git extract history-substring-search python docker macos brew web-search cabal stack rust)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -114,8 +114,8 @@ if [ -f ~/.gcloudrc ]; then
 fi
 
 # Load my custom shell funcs
-if [ -f ~/dotfiles/shell/functions.sh ]; then
-  source ~/dotfiles/shell/functions.sh
+if [ -f "$HOME/.dotfiles/shell/functions.sh" ]; then
+  source "$HOME/.dotfiles/shell/functions.sh"
 fi
 
 # activate pure: https://github.com/sindresorhus/pure#getting-started

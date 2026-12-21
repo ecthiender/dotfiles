@@ -69,6 +69,12 @@
 
 (setq lsp-file-watch-threshold 500)
 
+(use-package! lsp-pyright
+  :custom (lsp-pyright-langserver-command "pyright") ;; or basedpyright
+  :hook (python-mode . (lambda ()
+                         (require 'lsp-pyright)
+                         (lsp))))  ; or lsp-deferred
+
 ;; (map! :leader
 ;;       :desc "Jump to definition (new window)"
 ;;       "c D" #'xref-find-definitions-other-window)

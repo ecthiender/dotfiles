@@ -3,7 +3,11 @@
 
 # use 256 colors for terminal colors
 if [[ $TERM == "xterm" ]]; then
-  export TERM="gnome-256color"
+  if [[ "$OSTYPE" == darwin* ]]; then
+    export TERM="xterm-256color"
+  else
+    export TERM="gnome-256color"
+  fi
 fi
 
 # Set the directory to store zinit and plugins
@@ -37,8 +41,18 @@ zinit light Aloxaf/fzf-tab
 # https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins)
 # Example format: `omz_plugins=(rails git textmate ruby lighthouse)`
 # Add wisely, as too many plugins slow down shell startup.
-omz_plugins=(archlinux cabal command-not-found docker extract git python rust stack sudo)
+if [[ "$OSTYPE" == darwin* ]]; then
+  # macOS helpers are sourced from the dotfiles below (trimmed copy of the
+  # oh-my-zsh macos plugin, without music/spotify/lpm which zinit's
+  # single-file OMZP::macos snippet does not fetch).
+  omz_plugins=(brew cabal docker extract git python rust stack sudo)
+else
+  omz_plugins=(archlinux cabal command-not-found docker extract git python rust stack sudo)
+fi
 omz_libs=(git.zsh)
+
+# Load completions before plugins so their compdef calls work
+autoload -Uz compinit && compinit
 
 # Add in snippets
 for plugin in ${omz_libs}; do
@@ -49,8 +63,10 @@ for plugin in ${omz_plugins}; do
   zinit snippet "OMZP::$plugin"
 done
 
-# Load completions
-autoload -Uz compinit && compinit
+# macOS Finder/Finder-tab helpers (oh-my-zsh macos plugin)
+if [[ "$OSTYPE" == darwin* ]]; then
+  source "${${(%):-%x}:A:h}/macos_plugin.zsh"
+fi
 
 zinit cdreplay -q
 
@@ -71,7 +87,11 @@ setopt hist_find_no_dups
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
 zstyle ':completion:*' menu no
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
+if [[ "$OSTYPE" == darwin* ]]; then
+  zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls -G $realpath'
+else
+  zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
+fi
 
 # User configuration
 
@@ -105,7 +125,7 @@ export EDITOR='nvim'
 [ -f ~/.gcloudrc ] && source ~/.gcloudrc
 
 # Load my custom shell funcs
-[ -f ~/dotfiles/shell/functions.sh ] && source ~/dotfiles/shell/functions.sh
+[ -f "$HOME/.dotfiles/shell/functions.sh" ] && source "$HOME/.dotfiles/shell/functions.sh"
 
 # Shell integrations
 eval "$(fzf --zsh)"

@@ -4,6 +4,17 @@
 LOCALBIN="${HOME}/.local/bin"
 PATH="$LOCALBIN:$PATH"
 
+# Homebrew paths on macOS: needed in non-login shells (e.g. tmux panes) where
+# ~/.zprofile is not sourced.
+if [[ "$OSTYPE" == darwin* ]]; then
+  for _brew_dir in /opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin /usr/local/sbin; do
+    if [[ -d "$_brew_dir" && ":$PATH:" != *":$_brew_dir:"* ]]; then
+      PATH="$_brew_dir:$PATH"
+    fi
+  done
+  unset _brew_dir
+fi
+
 # Install npm packages globally without sudo on OS X and Linux
 # https://github.com/sindresorhus/guides/blob/master/npm-global-without-sudo.md
 # https://docs.npmjs.com/getting-started/fixing-npm-permissions
@@ -26,7 +37,11 @@ export ANDROID_SDK="${HOME}/Android/Sdk"
 # for flutter https://docs.flutter.dev/get-started/install/linux
 FLUTTER_TOOLS="${HOME}/codeyard/flutter-installation/flutter/bin"
 PATH="$PATH:$FLUTTER_TOOLS"
-export CHROME_EXECUTABLE="/usr/bin/chromium"
+if [[ "$OSTYPE" == darwin* ]]; then
+  export CHROME_EXECUTABLE="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+else
+  export CHROME_EXECUTABLE="/usr/bin/chromium"
+fi
 
 [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
 
