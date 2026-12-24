@@ -31,16 +31,24 @@ return {
 	lazy = false,
 	priority = 1000, -- recommended if you use tairiki as your default theme
 	config = function()
-		require("tairiki").setup({
+		local tairiki = require("tairiki")
+		tairiki.setup({
+			-- Dark palette stays tomorrow (night); light mode uses the light palette.
 			palette = "tomorrow",
+			default_dark = "tomorrow",
+			default_light = "light",
 			-- style for different syntactic tokens
 			-- see :help nvim_set_hl() for available keys
 			code_style = {
 				comments = { italic = false },
 			},
 		})
-		vim.opt.background = "dark"
-		vim.cmd.colorscheme("tairiki")
+
+		-- Follow the OS dark/light mode (macOS AppleInterfaceStyle / GNOME color-scheme).
+		require("custom.system_theme").start(function(mode)
+			vim.o.background = mode
+			vim.cmd.colorscheme("tairiki")
+		end)
 	end,
 }
 
