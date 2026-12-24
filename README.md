@@ -65,6 +65,12 @@ Notes:
   releases, copies `Alacritty.app` to `/Applications`, clears the quarantine
   flag, and links the `alacritty` CLI into Homebrew's `bin`.
 - The Alacritty theme switcher runs as a LaunchAgent and polls
-  `AppleInterfaceStyle` every 5 seconds to follow light/dark mode.
+  `AppleInterfaceStyle` every 5 seconds to follow light/dark mode. On
+  Linux/GNOME it monitors `org.gnome.desktop.interface color-scheme` instead.
+- Neovim follows the same OS appearance setting and switches the Tairiki
+  theme between its dark (`tomorrow`) and light (`light`) palettes. It checks
+  at startup, on terminal focus, and every 5 seconds while running; on macOS
+  it reads `AppleInterfaceStyle`, and on GNOME it reads
+  `org.gnome.desktop.interface color-scheme`.
 - The `xplane/` and `tmux/segments/` scripts are Linux-specific/unused and are
   not part of the macOS setup.
